@@ -8,6 +8,7 @@ import {
   ParseFilePipe,
   ParseIntPipe,
   Post,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -33,23 +34,35 @@ export class DocumentsController {
     private readonly documentsService: DocumentsService,
   ) {}
 
-  @Get('policy/:policyId')
-  @Roles(Role.ADMIN)
-  findByPolicy(
-    @Param('policyId', ParseIntPipe) policyId: number,
-  ) {
-    return this.documentsService.findByPolicy(policyId);
-  }
+ @Get('policy/:policyId')
+@Roles(Role.ADMIN, Role.CLIENT)
+findByPolicy(
+  @Param('policyId', ParseIntPipe) policyId: number,
+  @Req() request: {
+    user: {
+      sub: number;
+      role: Role;
+    };
+  },
+) {
+  return this.documentsService.findByPolicy(
+    policyId,
+    request.user.sub,
+    request.user.role,
+  );
+}
 
   @Post('upload')
   @Roles(Role.ADMIN)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
+
       limits: {
         fileSize: 5 * 1024 * 1024,
         files: 1,
       },
+
       fileFilter: (req, file, callback) => {
         if (file.mimetype !== 'application/pdf') {
           return callback(
@@ -89,5 +102,23 @@ export class DocumentsController {
     dto: UploadDocumentDto,
   ) {
     return this.documentsService.upload(file, dto);
+  }
+
+  @Get(':id/download')
+  @Roles(Role.ADMIN, Role.CLIENT)
+  download(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() request: {
+      user: {
+        sub: number;
+        role: Role;
+      };
+    },
+  ) {
+    return this.documentsService.download(
+      id,
+      request.user.sub,
+      request.user.role,
+    );
   }
 }
